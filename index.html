@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fiszki</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: linear-gradient(135deg, #f5f7fb, #e9eef9);
+      color: #1f2430;
+      padding: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.6rem;
+    }
+
+    .counter {
+      font-size: 0.95rem;
+      color: #5a6276;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .toolbar select {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      background: #fff;
+      box-shadow: 0 4px 12px rgba(30, 40, 70, 0.1);
+    }
+
+    .score {
+      display: flex;
+      gap: 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .score-known {
+      color: #2f9e58;
+    }
+
+    .score-unknown {
+      color: #d6453d;
+    }
+
+    .know-controls {
+      display: flex;
+      gap: 14px;
+    }
+
+    .know-controls .known {
+      background: #2f9e58;
+      color: #fff;
+    }
+
+    .know-controls .unknown {
+      background: #d6453d;
+      color: #fff;
+    }
+
+    .card-wrap {
+      width: 360px;
+      max-width: 90vw;
+      height: 220px;
+      perspective: 1200px;
+    }
+
+    .card {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.5s;
+      cursor: pointer;
+    }
+
+    .card.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 24px;
+      border-radius: 16px;
+      backface-visibility: hidden;
+      box-shadow: 0 10px 25px rgba(30, 40, 70, 0.12);
+      font-size: 1.3rem;
+      line-height: 1.4;
+    }
+
+    .face.front {
+      background: #ffffff;
+    }
+
+    .face.back {
+      background: #4f6df5;
+      color: #fff;
+      transform: rotateY(180deg);
+    }
+
+    .card-image {
+      max-width: 420px;
+      max-height: 280px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(30, 40, 70, 0.15);
+    }
+
+    .controls {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      background: #fff;
+      box-shadow: 0 4px 12px rgba(30, 40, 70, 0.1);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(30, 40, 70, 0.15);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button.primary {
+      background: #4f6df5;
+      color: #fff;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <h1>Fiszki</h1>
+
+  <div class="toolbar">
+    <select id="subjectSelect"></select>
+    <button id="shuffleBtn">🔀 Losuj</button>
+  </div>
+
+  <div class="counter" id="counter"></div>
+  <div class="score">
+    <span class="score-known" id="knownCount">Umiem: 0</span>
+    <span class="score-unknown" id="unknownCount">Nie umiem: 0</span>
+  </div>
+
+  <img class="card-image" id="cardImage" alt="" hidden>
+
+  <div class="card-wrap">
+    <div class="card" id="card">
+      <div class="face front" id="front"></div>
+      <div class="face back" id="back"></div>
+    </div>
+  </div>
+
+  <div class="know-controls">
+    <button class="unknown" id="unknownBtn">✗ Nie umiem</button>
+    <button class="known" id="knownBtn">✓ Umiem</button>
+  </div>
+
+  <div class="controls">
+    <button id="prevBtn">&larr; Poprzednia</button>
+    <button class="primary" id="flipHint">Kliknij kartę, by obrócić</button>
+    <button id="nextBtn">Następna &rarr;</button>
+  </div>
+
+  <script>
+    // Tu wpisujesz swoje fiszki. Każda fiszka to obiekt { front: "pytanie", back: "odpowiedź", subject: "przedmiot" }
+    const FLASHCARDS = [
+      // Dział 1 - tu wpisz nazwę działu, gdy ją podasz
+      { front: "Stolica Polski?", back: "Warszawa", subject: "Dział 1" },
+      { front: "2 + 2 = ?", back: "4", subject: "Dział 1" },
+
+      // Dział 2 - tu wpisz nazwę działu, gdy ją podasz
+      { front: "Kto napisał 'Pana Tadeusza'?", back: "Adam Mickiewicz", subject: "Dział 2" },
+      { front: "Najdłuższa rzeka świata?", back: "Nil", subject: "Dział 2" },
+
+      // Dział 3 - tu wpisz nazwę działu, gdy ją podasz
+      { front: "Ile nóg ma pająk?", back: "8", subject: "Dział 3" },
+    ];
+
+    let deck = [...FLASHCARDS];
+    let current = 0;
+    let flipped = false;
+    let knownCount = 0;
+    let unknownCount = 0;
+
+    const cardEl = document.getElementById("card");
+    const frontEl = document.getElementById("front");
+    const backEl = document.getElementById("back");
+    const counterEl = document.getElementById("counter");
+    const cardImageEl = document.getElementById("cardImage");
+    const subjectSelect = document.getElementById("subjectSelect");
+    const knownCountEl = document.getElementById("knownCount");
+    const unknownCountEl = document.getElementById("unknownCount");
+
+    function populateSubjects() {
+      const subjects = ["Wszystkie", ...new Set(FLASHCARDS.map((c) => c.subject || "Inne"))];
+      subjectSelect.innerHTML = subjects
+        .map((s) => `<option value="${s}">${s}</option>`)
+        .join("");
+    }
+
+    function applyFilter() {
+      const chosen = subjectSelect.value;
+      deck = chosen === "Wszystkie"
+        ? [...FLASHCARDS]
+        : FLASHCARDS.filter((c) => (c.subject || "Inne") === chosen);
+      current = 0;
+      render();
+    }
+
+    function shuffle() {
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      current = 0;
+      render();
+    }
+
+    function render() {
+      if (deck.length === 0) {
+        frontEl.textContent = "Brak fiszek w tej kategorii";
+        backEl.textContent = "";
+        counterEl.textContent = "0 / 0";
+        return;
+      }
+      const cardData = deck[current];
+      frontEl.textContent = cardData.front;
+      backEl.textContent = cardData.back;
+      if (cardData.image) {
+        cardImageEl.src = cardData.image;
+        cardImageEl.hidden = false;
+      } else {
+        cardImageEl.hidden = true;
+      }
+      flipped = false;
+      cardEl.classList.remove("flipped");
+      counterEl.textContent = `${current + 1} / ${deck.length}`;
+    }
+
+    function flip() {
+      if (deck.length === 0) return;
+      flipped = !flipped;
+      cardEl.classList.toggle("flipped", flipped);
+    }
+
+    function next() {
+      if (deck.length === 0) return;
+      current = (current + 1) % deck.length;
+      render();
+    }
+
+    function prev() {
+      if (deck.length === 0) return;
+      current = (current - 1 + deck.length) % deck.length;
+      render();
+    }
+
+    function markKnown() {
+      knownCount++;
+      knownCountEl.textContent = `Umiem: ${knownCount}`;
+      next();
+    }
+
+    function markUnknown() {
+      unknownCount++;
+      unknownCountEl.textContent = `Nie umiem: ${unknownCount}`;
+      next();
+    }
+
+    cardEl.addEventListener("click", flip);
+    document.getElementById("nextBtn").addEventListener("click", next);
+    document.getElementById("prevBtn").addEventListener("click", prev);
+    document.getElementById("flipHint").addEventListener("click", flip);
+    document.getElementById("shuffleBtn").addEventListener("click", shuffle);
+    document.getElementById("knownBtn").addEventListener("click", markKnown);
+    document.getElementById("unknownBtn").addEventListener("click", markUnknown);
+    subjectSelect.addEventListener("change", applyFilter);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") next();
+      if (e.key === "ArrowLeft") prev();
+      if (e.key === " ") { e.preventDefault(); flip(); }
+    });
+
+    populateSubjects();
+    render();
+  </script>
+</body>
+</html>
